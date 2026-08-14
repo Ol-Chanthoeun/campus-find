@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useState,
+} from "react";
 
 import {
   Link,
@@ -28,9 +31,11 @@ import {
 
 import { db } from "../firebase/firebase";
 import { useAuth } from "../context/AuthContext";
+import SuccessModal from "../components/SuccessModal";
 
 function ClaimItem() {
-  const { id } = useParams();
+  const { id } =
+    useParams();
 
   const navigate =
     useNavigate();
@@ -62,167 +67,173 @@ function ClaimItem() {
   const [error, setError] =
     useState("");
 
+  // SUCCESS POPUP
+  const [
+    successModalOpen,
+    setSuccessModalOpen,
+  ] = useState(false);
+
   // =====================================================
   // LOAD ITEM
   // =====================================================
+
   useEffect(() => {
-    const fetchItem = async () => {
-      if (
-        !id ||
-        !currentUser
-      ) {
-        setLoadingItem(false);
-        return;
-      }
-
-      try {
-        setLoadingItem(true);
-        setError("");
-
-        // =========================================
-        // GET ITEM
-        // =========================================
-        const itemRef = doc(
-          db,
-          "items",
-          id
-        );
-
-        const itemSnapshot =
-          await getDoc(itemRef);
-
-        // =========================================
-        // ITEM DOES NOT EXIST
-        // =========================================
+    const fetchItem =
+      async () => {
         if (
-          !itemSnapshot.exists()
+          !id ||
+          !currentUser
         ) {
-          setError(
-            "Item not found."
-          );
-
+          setLoadingItem(false);
           return;
         }
 
-        const itemData = {
-          id:
-            itemSnapshot.id,
+        try {
+          setLoadingItem(true);
+          setError("");
 
-          ...itemSnapshot.data(),
-        };
+          // =========================================
+          // ITEM
+          // =========================================
 
-        // =========================================
-        // ONLY FOUND ITEMS CAN BE CLAIMED
-        // =========================================
-        if (
-          itemData.type !==
-          "found"
-        ) {
+          const itemSnapshot =
+            await getDoc(
+              doc(
+                db,
+                "items",
+                id
+              )
+            );
+
+          if (
+            !itemSnapshot.exists()
+          ) {
+            setError(
+              "Item not found."
+            );
+
+            return;
+          }
+
+          const itemData = {
+            id: itemSnapshot.id,
+            ...itemSnapshot.data(),
+          };
+
+          // =========================================
+          // ONLY FOUND
+          // =========================================
+
+          if (
+            itemData.type !==
+            "found"
+          ) {
+            setError(
+              "Only found items can be claimed."
+            );
+
+            return;
+          }
+
+          // =========================================
+          // OWNER
+          // =========================================
+
+          if (
+            itemData.userId ===
+            currentUser.uid
+          ) {
+            setError(
+              "You cannot claim your own reported item."
+            );
+
+            return;
+          }
+
+          // =========================================
+          // RETURNED
+          // =========================================
+
+          if (
+            itemData.status ===
+            "returned"
+          ) {
+            setError(
+              "This item has already been returned to its owner."
+            );
+
+            return;
+          }
+
+          // =========================================
+          // CLAIMED
+          // =========================================
+
+          if (
+            itemData.status ===
+            "claimed"
+          ) {
+            setError(
+              "A claim for this item has already been approved."
+            );
+
+            return;
+          }
+
+          // =========================================
+          // EXISTING CLAIM
+          // =========================================
+
+          const existingQuery =
+            query(
+              collection(
+                db,
+                "claims"
+              ),
+
+              where(
+                "itemId",
+                "==",
+                itemData.id
+              ),
+
+              where(
+                "claimantId",
+                "==",
+                currentUser.uid
+              )
+            );
+
+          const existingSnapshot =
+            await getDocs(
+              existingQuery
+            );
+
+          if (
+            !existingSnapshot.empty
+          ) {
+            setError(
+              "You have already submitted a claim for this item."
+            );
+
+            return;
+          }
+
+          setItem(itemData);
+        } catch (err) {
+          console.error(
+            "Load claim item error:",
+            err
+          );
+
           setError(
-            "Only found items can be claimed."
+            err?.message ||
+              "Failed to load item."
           );
-
-          return;
+        } finally {
+          setLoadingItem(false);
         }
-
-        // =========================================
-        // OWNER CANNOT CLAIM OWN ITEM
-        // =========================================
-        if (
-          itemData.userId ===
-          currentUser.uid
-        ) {
-          setError(
-            "You cannot claim your own reported item."
-          );
-
-          return;
-        }
-
-        // =========================================
-        // RETURNED ITEM CANNOT BE CLAIMED
-        // =========================================
-        if (
-          itemData.status ===
-          "returned"
-        ) {
-          setError(
-            "This item has already been returned to its owner."
-          );
-
-          return;
-        }
-
-        // =========================================
-        // CLAIMED ITEM CANNOT RECEIVE NEW CLAIM
-        // =========================================
-        if (
-          itemData.status ===
-          "claimed"
-        ) {
-          setError(
-            "A claim for this item has already been approved."
-          );
-
-          return;
-        }
-
-        // =========================================
-        // CHECK EXISTING CLAIM
-        // =========================================
-        const existingQuery =
-          query(
-            collection(
-              db,
-              "claims"
-            ),
-
-            where(
-              "itemId",
-              "==",
-              itemData.id
-            ),
-
-            where(
-              "claimantId",
-              "==",
-              currentUser.uid
-            )
-          );
-
-        const existingSnapshot =
-          await getDocs(
-            existingQuery
-          );
-
-        if (
-          !existingSnapshot.empty
-        ) {
-          setError(
-            "You have already submitted a claim for this item."
-          );
-
-          return;
-        }
-
-        // =========================================
-        // SAVE ITEM
-        // =========================================
-        setItem(itemData);
-      } catch (err) {
-        console.error(
-          "Load claim item error:",
-          err
-        );
-
-        setError(
-          err?.message ||
-            "Failed to load item."
-        );
-      } finally {
-        setLoadingItem(false);
-      }
-    };
+      };
 
     fetchItem();
   }, [
@@ -231,8 +242,9 @@ function ClaimItem() {
   ]);
 
   // =====================================================
-  // SUBMIT CLAIM
+  // SUBMIT
   // =====================================================
+
   const handleSubmit =
     async (e) => {
       e.preventDefault();
@@ -246,12 +258,8 @@ function ClaimItem() {
 
       setError("");
 
-      // =========================================
-      // VALIDATE MESSAGE
-      // =========================================
-      if (
-        !message.trim()
-      ) {
+      // MESSAGE
+      if (!message.trim()) {
         setError(
           "Please explain why you believe this item belongs to you."
         );
@@ -259,12 +267,8 @@ function ClaimItem() {
         return;
       }
 
-      // =========================================
-      // VALIDATE PROOF
-      // =========================================
-      if (
-        !proof.trim()
-      ) {
+      // PROOF
+      if (!proof.trim()) {
         setError(
           "Please provide proof of ownership."
         );
@@ -275,10 +279,11 @@ function ClaimItem() {
       try {
         setSubmitting(true);
 
-        // =================================================
-        // GET LATEST ITEM DATA
-        // =================================================
-        const latestItemSnapshot =
+        // =========================================
+        // LATEST ITEM
+        // =========================================
+
+        const latestSnapshot =
           await getDoc(
             doc(
               db,
@@ -288,7 +293,7 @@ function ClaimItem() {
           );
 
         if (
-          !latestItemSnapshot.exists()
+          !latestSnapshot.exists()
         ) {
           setError(
             "This item no longer exists."
@@ -299,14 +304,15 @@ function ClaimItem() {
 
         const latestItem = {
           id:
-            latestItemSnapshot.id,
+            latestSnapshot.id,
 
-          ...latestItemSnapshot.data(),
+          ...latestSnapshot.data(),
         };
 
-        // =================================================
-        // CHECK STATUS AGAIN
-        // =================================================
+        // =========================================
+        // STATUS CHECK
+        // =========================================
+
         if (
           latestItem.status ===
           "returned"
@@ -329,9 +335,10 @@ function ClaimItem() {
           return;
         }
 
-        // =================================================
-        // CHECK DUPLICATE AGAIN
-        // =================================================
+        // =========================================
+        // DUPLICATE CHECK
+        // =========================================
+
         const existingQuery =
           query(
             collection(
@@ -367,18 +374,17 @@ function ClaimItem() {
           return;
         }
 
-        // =================================================
+        // =========================================
         // CREATE CLAIM
-        // =================================================
+        // =========================================
+
         await addDoc(
           collection(
             db,
             "claims"
           ),
           {
-            // =====================================
             // ITEM
-            // =====================================
             itemId:
               item.id,
 
@@ -402,9 +408,7 @@ function ClaimItem() {
               item.date ||
               "",
 
-            // =====================================
             // ITEM REPORTER
-            // =====================================
             itemOwnerId:
               item.userId ||
               "",
@@ -417,9 +421,7 @@ function ClaimItem() {
               item.userEmail ||
               "",
 
-            // =====================================
             // CLAIMANT
-            // =====================================
             claimantId:
               currentUser.uid,
 
@@ -433,9 +435,7 @@ function ClaimItem() {
               currentUser.email ||
               "",
 
-            // =====================================
-            // CLAIM DATA
-            // =====================================
+            // CLAIM
             message:
               message.trim(),
 
@@ -454,14 +454,11 @@ function ClaimItem() {
         );
 
         // =========================================
-        // SUCCESS
+        // CUSTOM SUCCESS POPUP
         // =========================================
-        alert(
-          "Claim submitted successfully."
-        );
 
-        navigate(
-          "/my-claims"
+        setSuccessModalOpen(
+          true
         );
       } catch (err) {
         console.error(
@@ -479,8 +476,24 @@ function ClaimItem() {
     };
 
   // =====================================================
+  // SUCCESS CONTINUE
+  // =====================================================
+
+  const handleSuccessContinue =
+    () => {
+      setSuccessModalOpen(
+        false
+      );
+
+      navigate(
+        "/my-claims"
+      );
+    };
+
+  // =====================================================
   // LOADING
   // =====================================================
+
   if (loadingItem) {
     return (
       <div className="min-h-screen bg-slate-50 px-5 py-32 text-center">
@@ -496,6 +509,7 @@ function ClaimItem() {
   // =====================================================
   // CANNOT CLAIM
   // =====================================================
+
   if (
     error &&
     !item
@@ -517,7 +531,7 @@ function ClaimItem() {
 
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <Link
-            to={`/item/${id}`}
+            to={`/items/${id}`}
             className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700"
           >
             Back to Item
@@ -544,230 +558,268 @@ function ClaimItem() {
   // =====================================================
   // UI
   // =====================================================
+
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* =================================================
-          HEADER
-      ================================================= */}
-      <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-5xl px-5 py-12">
-          <Link
-            to={`/item/${id}`}
-            className="inline-flex items-center gap-2 font-semibold text-slate-500 transition hover:text-blue-600"
-          >
-            <ArrowLeft
-              size={18}
-            />
+    <>
+      <div className="min-h-screen bg-slate-50">
+        {/* HEADER */}
 
-            Back to Item
-          </Link>
-
-          <p className="mt-7 font-semibold text-green-600">
-            Ownership Request
-          </p>
-
-          <h1 className="mt-2 text-4xl font-bold text-slate-900">
-            Claim This Item
-          </h1>
-
-          <p className="mt-3 max-w-2xl leading-7 text-slate-500">
-            Provide information that can help verify that this item belongs to you.
-          </p>
-        </div>
-      </section>
-
-      {/* =================================================
-          BODY
-      ================================================= */}
-      <section className="mx-auto max-w-5xl px-5 py-12">
-        <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-          {/* =================================================
-              ITEM CARD
-          ================================================= */}
-          <div className="h-fit overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-            {/* IMAGE */}
-            {item?.imageUrl ? (
-              <img
-                src={
-                  item.imageUrl
-                }
-                alt={
-                  item.title ||
-                  "Found Item"
-                }
-                className="h-64 w-full object-cover"
+        <section className="border-b border-slate-200 bg-white">
+          <div className="mx-auto max-w-5xl px-5 py-10 sm:py-12">
+            <Link
+              to={`/items/${id}`}
+              className="inline-flex items-center gap-2 font-semibold text-slate-500 transition hover:text-blue-600"
+            >
+              <ArrowLeft
+                size={18}
               />
-            ) : (
-              <div className="flex h-64 items-center justify-center bg-slate-100 text-slate-400">
-                No Image
-              </div>
-            )}
 
-            {/* INFO */}
-            <div className="p-6">
-              <span className="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
-                FOUND ITEM
-              </span>
+              Back to Item
+            </Link>
 
-              <h2 className="mt-4 text-2xl font-bold text-slate-900">
-                {item?.title}
-              </h2>
+            <p className="mt-7 font-semibold text-green-600">
+              Ownership Request
+            </p>
 
-              <p className="mt-2 text-sm font-semibold text-blue-600">
-                {item?.category ||
-                  "Other"}
-              </p>
+            <h1 className="mt-2 text-3xl font-bold text-slate-900 sm:text-4xl">
+              Claim This Item
+            </h1>
 
-              <div className="mt-5 space-y-3">
-                <div className="flex items-start gap-3 text-sm text-slate-500">
-                  <MapPin
-                    size={18}
-                    className="mt-0.5 shrink-0"
-                  />
+            <p className="mt-3 max-w-2xl leading-7 text-slate-500">
+              Provide information that
+              can help verify that this
+              item belongs to you.
+            </p>
+          </div>
+        </section>
 
-                  <span>
-                    {item?.location ||
-                      "No location"}
-                  </span>
+        {/* BODY */}
+
+        <section className="mx-auto max-w-5xl px-4 py-8 sm:px-5 sm:py-12">
+          <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+            {/* =====================================
+                ITEM
+            ===================================== */}
+
+            <div className="h-fit overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:rounded-3xl">
+              {item?.imageUrl ? (
+                <img
+                  src={
+                    item.imageUrl
+                  }
+                  alt={
+                    item.title ||
+                    "Found Item"
+                  }
+                  className="h-56 w-full object-cover sm:h-64"
+                />
+              ) : (
+                <div className="flex h-56 items-center justify-center bg-slate-100 text-slate-400 sm:h-64">
+                  No Image
                 </div>
+              )}
 
-                <div className="flex items-start gap-3 text-sm text-slate-500">
-                  <CalendarDays
-                    size={18}
-                    className="mt-0.5 shrink-0"
-                  />
+              <div className="p-5 sm:p-6">
+                <span className="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
+                  FOUND ITEM
+                </span>
 
-                  <span>
-                    {item?.date ||
-                      "No date"}
-                  </span>
+                <h2 className="mt-4 text-xl font-bold text-slate-900 sm:text-2xl">
+                  {item?.title}
+                </h2>
+
+                <p className="mt-2 text-sm font-semibold text-blue-600">
+                  {item?.category ||
+                    "Other"}
+                </p>
+
+                <div className="mt-5 space-y-3">
+                  <div className="flex items-start gap-3 text-sm text-slate-500">
+                    <MapPin
+                      size={18}
+                      className="mt-0.5 shrink-0"
+                    />
+
+                    <span>
+                      {item?.location ||
+                        "No location"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-start gap-3 text-sm text-slate-500">
+                    <CalendarDays
+                      size={18}
+                      className="mt-0.5 shrink-0"
+                    />
+
+                    <span>
+                      {item?.date ||
+                        "No date"}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* =================================================
-              CLAIM FORM
-          ================================================= */}
-          <form
-            onSubmit={
-              handleSubmit
-            }
-            className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
-          >
-            {/* NOTICE */}
-            <div className="flex items-start gap-3 rounded-2xl border border-green-100 bg-green-50 p-5">
-              <ShieldCheck
-                size={23}
-                className="mt-0.5 shrink-0 text-green-600"
-              />
+            {/* =====================================
+                FORM
+            ===================================== */}
 
-              <div>
-                <h3 className="font-bold text-green-900">
-                  Ownership Verification
-                </h3>
+            <form
+              onSubmit={
+                handleSubmit
+              }
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:rounded-3xl sm:p-8"
+            >
+              {/* NOTICE */}
 
-                <p className="mt-1 text-sm leading-6 text-green-700">
-                  Provide identifying details that only the real owner is likely to know.
+              <div className="flex items-start gap-3 rounded-2xl border border-green-100 bg-green-50 p-4 sm:p-5">
+                <ShieldCheck
+                  size={23}
+                  className="mt-0.5 shrink-0 text-green-600"
+                />
+
+                <div>
+                  <h3 className="font-bold text-green-900">
+                    Ownership Verification
+                  </h3>
+
+                  <p className="mt-1 text-sm leading-6 text-green-700">
+                    Provide identifying
+                    details that only the
+                    real owner is likely
+                    to know.
+                  </p>
+                </div>
+              </div>
+
+              {/* MESSAGE */}
+
+              <div className="mt-7">
+                <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                  <FileText
+                    size={18}
+                    className="text-slate-400"
+                  />
+
+                  Why do you think this item
+                  is yours?
+                </label>
+
+                <textarea
+                  rows="5"
+                  value={message}
+                  disabled={
+                    submitting
+                  }
+                  onChange={(e) => {
+                    setMessage(
+                      e.target.value
+                    );
+
+                    if (error) {
+                      setError("");
+                    }
+                  }}
+                  placeholder="Example: I lost these earbuds near the library yesterday afternoon..."
+                  className="mt-2 w-full resize-none rounded-xl border border-slate-300 px-4 py-3.5 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+                />
+              </div>
+
+              {/* PROOF */}
+
+              <div className="mt-6">
+                <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                  <CheckCircle2
+                    size={18}
+                    className="text-slate-400"
+                  />
+
+                  Proof of Ownership
+                </label>
+
+                <textarea
+                  rows="5"
+                  value={proof}
+                  disabled={
+                    submitting
+                  }
+                  onChange={(e) => {
+                    setProof(
+                      e.target.value
+                    );
+
+                    if (error) {
+                      setError("");
+                    }
+                  }}
+                  placeholder="Example: The charging case has a small scratch on the back..."
+                  className="mt-2 w-full resize-none rounded-xl border border-slate-300 px-4 py-3.5 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+                />
+
+                <p className="mt-2 text-xs leading-5 text-slate-400">
+                  Do not enter passwords,
+                  PIN codes, banking
+                  information, or other
+                  sensitive information.
                 </p>
               </div>
-            </div>
 
-            {/* =================================================
-                MESSAGE
-            ================================================= */}
-            <div className="mt-7">
-              <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                <FileText
-                  size={18}
-                  className="text-slate-400"
+              {/* ERROR */}
+
+              {error && (
+                <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+                  {error}
+                </div>
+              )}
+
+              {/* SUBMIT */}
+
+              <button
+                type="submit"
+                disabled={
+                  submitting
+                }
+                className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3.5 font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <ShieldCheck
+                  size={19}
                 />
 
-                Why do you think this item is yours?
-              </label>
+                {submitting
+                  ? "Submitting Claim..."
+                  : "Submit Claim"}
+              </button>
 
-              <textarea
-                rows="5"
-                value={message}
-                onChange={(e) =>
-                  setMessage(
-                    e.target.value
-                  )
-                }
-                placeholder="Example: I lost these earbuds near the library yesterday afternoon..."
-                className="mt-2 w-full resize-none rounded-xl border border-slate-300 px-4 py-3.5 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              />
-            </div>
+              {/* CANCEL */}
 
-            {/* =================================================
-                PROOF
-            ================================================= */}
-            <div className="mt-6">
-              <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                <CheckCircle2
-                  size={18}
-                  className="text-slate-400"
-                />
+              <Link
+                to={`/items/${id}`}
+                className="mt-3 block w-full rounded-xl border border-slate-300 px-5 py-3.5 text-center font-semibold text-slate-600 transition hover:bg-slate-50"
+              >
+                Cancel
+              </Link>
+            </form>
+          </div>
+        </section>
+      </div>
 
-                Proof of Ownership
-              </label>
+      {/* ===============================================
+          CUSTOM SUCCESS POPUP
+      =============================================== */}
 
-              <textarea
-                rows="5"
-                value={proof}
-                onChange={(e) =>
-                  setProof(
-                    e.target.value
-                  )
-                }
-                placeholder="Example: The charging case has a small scratch on the back and the left earbud has a blue mark..."
-                className="mt-2 w-full resize-none rounded-xl border border-slate-300 px-4 py-3.5 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              />
-
-              <p className="mt-2 text-xs leading-5 text-slate-400">
-                Do not enter passwords, PIN codes, banking information, or other sensitive information.
-              </p>
-            </div>
-
-            {/* =================================================
-                ERROR
-            ================================================= */}
-            {error && (
-              <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
-                {error}
-              </div>
-            )}
-
-            {/* =================================================
-                SUBMIT
-            ================================================= */}
-            <button
-              type="submit"
-              disabled={
-                submitting
-              }
-              className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3.5 font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <ShieldCheck
-                size={19}
-              />
-
-              {submitting
-                ? "Submitting Claim..."
-                : "Submit Claim"}
-            </button>
-
-            {/* CANCEL */}
-            <Link
-              to={`/item/${id}`}
-              className="mt-3 block w-full rounded-xl border border-slate-300 px-5 py-3.5 text-center font-semibold text-slate-600 transition hover:bg-slate-50"
-            >
-              Cancel
-            </Link>
-          </form>
-        </div>
-      </section>
-    </div>
+      <SuccessModal
+        open={
+          successModalOpen
+        }
+        title="Claim Submitted Successfully!"
+        message="Your ownership claim has been submitted. An administrator will review your information."
+        buttonText="View My Claims"
+        onContinue={
+          handleSuccessContinue
+        }
+      />
+    </>
   );
 }
 
