@@ -23,6 +23,7 @@ import ReportItem from "./pages/ReportItem";
 import Profile from "./pages/Profile";
 import MyPosts from "./pages/MyPosts";
 import MyClaims from "./pages/MyClaims";
+import MyRecoveries from "./pages/MyRecoveries";
 import EditItem from "./pages/EditItem";
 import ClaimItem from "./pages/ClaimItem";
 import FoundLostItem from "./pages/FoundLostItem";
@@ -39,10 +40,12 @@ function App() {
   return (
     <BrowserRouter basename="/campus-find">
       <Routes>
+
         {/* =================================================
             PUBLIC WEBSITE
         ================================================= */}
         <Route element={<PublicLayout />}>
+
           <Route
             path="/"
             element={<Home />}
@@ -58,25 +61,21 @@ function App() {
             element={<FoundItems />}
           />
 
-          {/* STANDARD ITEM DETAILS ROUTE */}
           <Route
             path="/items/:id"
             element={<ItemDetails />}
           />
 
-          {/* LOGIN */}
           <Route
             path="/login"
             element={<Login />}
           />
 
-          {/* REGISTER */}
           <Route
             path="/register"
             element={<Register />}
           />
 
-          {/* FORGOT PASSWORD */}
           <Route
             path="/forgot-password"
             element={<ForgotPassword />}
@@ -86,6 +85,7 @@ function App() {
               USER ONLY
           ================================================= */}
           <Route element={<ProtectedRoute />}>
+
             <Route
               path="/report"
               element={<ReportItem />}
@@ -106,6 +106,12 @@ function App() {
               element={<MyClaims />}
             />
 
+            {/* NEW */}
+            <Route
+              path="/my-recoveries"
+              element={<MyRecoveries />}
+            />
+
             <Route
               path="/edit-item/:id"
               element={<EditItem />}
@@ -122,6 +128,7 @@ function App() {
               path="/found-lost-item/:id"
               element={<FoundLostItem />}
             />
+
           </Route>
         </Route>
 
@@ -129,10 +136,12 @@ function App() {
             ADMIN ONLY
         ================================================= */}
         <Route element={<AdminRoute />}>
+
           <Route
             path="/admin"
             element={<AdminLayout />}
           >
+
             <Route
               index
               element={<AdminDashboard />}
@@ -157,8 +166,10 @@ function App() {
               path="recoveries"
               element={<ManageRecoveries />}
             />
+
           </Route>
         </Route>
+
       </Routes>
     </BrowserRouter>
   );

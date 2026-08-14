@@ -1,3 +1,5 @@
+// src/components/Navbar.jsx
+
 import { useState } from "react";
 import {
   Link,
@@ -10,6 +12,7 @@ import {
   User,
   FileText,
   Handshake,
+  SearchCheck,
   LogOut,
   ChevronDown,
 } from "lucide-react";
@@ -31,10 +34,16 @@ function Navbar() {
     logout,
   } = useAuth();
 
+  // =========================================
+  // CLOSE MOBILE MENU
+  // =========================================
   const closeMobileMenu = () => {
     setIsOpen(false);
   };
 
+  // =========================================
+  // LOGOUT
+  // =========================================
   const handleLogout = async () => {
     try {
       await logout();
@@ -51,6 +60,9 @@ function Navbar() {
     }
   };
 
+  // =========================================
+  // DISPLAY DATA
+  // =========================================
   const displayName =
     userProfile?.name ||
     currentUser?.displayName ||
@@ -61,12 +73,23 @@ function Navbar() {
     currentUser?.email ||
     "";
 
+  const displayPhoto =
+    userProfile?.photoURL ||
+    currentUser?.photoURL ||
+    "";
+
+  const displayRole =
+    userProfile?.role ||
+    "user";
+
   return (
     <nav className="sticky top-0 z-50 border-b border-slate-200 bg-white shadow-sm">
-      <div className="mx-auto max-w-7xl px-5">
+      <div className="mx-auto max-w-7xl px-4 sm:px-5">
         <div className="flex h-[72px] items-center justify-between">
 
-          {/* ================= LOGO ================= */}
+          {/* =================================================
+              LOGO
+          ================================================= */}
           <Link
             to="/"
             onClick={() => {
@@ -76,13 +99,16 @@ function Navbar() {
             className="shrink-0 text-2xl font-bold text-blue-600"
           >
             Campus
+
             <span className="text-slate-900">
               Find
             </span>
           </Link>
 
-          {/* ================= DESKTOP MENU ================= */}
-          <div className="hidden items-center gap-8 md:flex">
+          {/* =================================================
+              DESKTOP MENU
+          ================================================= */}
+          <div className="hidden items-center gap-7 md:flex lg:gap-8">
             <Link
               to="/"
               className="font-medium text-slate-700 transition hover:text-blue-600"
@@ -112,7 +138,9 @@ function Navbar() {
             </Link>
           </div>
 
-          {/* ================= DESKTOP RIGHT ================= */}
+          {/* =================================================
+              DESKTOP RIGHT
+          ================================================= */}
           <div className="hidden md:block">
 
             {/* NOT LOGGED IN */}
@@ -139,17 +167,15 @@ function Navbar() {
                   type="button"
                   onClick={() =>
                     setProfileOpen(
-                      !profileOpen
+                      (prev) => !prev
                     )
                   }
                   className="flex items-center gap-3 rounded-xl px-3 py-2 transition hover:bg-slate-100"
                 >
-                  {/* Avatar */}
-                  {userProfile?.photoURL ? (
+                  {/* AVATAR */}
+                  {displayPhoto ? (
                     <img
-                      src={
-                        userProfile.photoURL
-                      }
+                      src={displayPhoto}
                       alt={displayName}
                       className="h-10 w-10 rounded-full object-cover"
                     />
@@ -161,14 +187,14 @@ function Navbar() {
                     </div>
                   )}
 
+                  {/* NAME / ROLE */}
                   <div className="text-left">
                     <p className="max-w-32 truncate text-sm font-semibold text-slate-800">
                       {displayName}
                     </p>
 
                     <p className="text-xs capitalize text-slate-400">
-                      {userProfile?.role ||
-                        "User"}
+                      {displayRole}
                     </p>
                   </div>
 
@@ -182,10 +208,13 @@ function Navbar() {
                   />
                 </button>
 
-                {/* ================= PROFILE DROPDOWN ================= */}
+                {/* =================================================
+                    PROFILE DROPDOWN
+                ================================================= */}
                 {profileOpen && (
                   <div className="absolute right-0 top-[55px] w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-                    {/* User info */}
+
+                    {/* USER INFO */}
                     <div className="border-b border-slate-100 px-5 py-4">
                       <p className="font-semibold text-slate-800">
                         {displayName}
@@ -196,7 +225,10 @@ function Navbar() {
                       </p>
                     </div>
 
+                    {/* MENU */}
                     <div className="p-2">
+
+                      {/* PROFILE */}
                       <DropdownLink
                         to="/profile"
                         icon={
@@ -204,72 +236,77 @@ function Navbar() {
                         }
                         text="My Profile"
                         close={() =>
-                          setProfileOpen(
-                            false
-                          )
+                          setProfileOpen(false)
                         }
                       />
 
+                      {/* POSTS */}
                       <DropdownLink
                         to="/my-posts"
                         icon={
-                          <FileText
-                            size={18}
-                          />
+                          <FileText size={18} />
                         }
                         text="My Posts"
                         close={() =>
-                          setProfileOpen(
-                            false
-                          )
+                          setProfileOpen(false)
                         }
                       />
 
+                      {/* CLAIMS */}
                       <DropdownLink
                         to="/my-claims"
                         icon={
-                          <Handshake
-                            size={18}
-                          />
+                          <Handshake size={18} />
                         }
                         text="My Claims"
                         close={() =>
-                          setProfileOpen(
-                            false
-                          )
+                          setProfileOpen(false)
                         }
                       />
 
-                      {/* Admin */}
-                      {userProfile?.role ===
+                      {/* =========================================
+                          MY RECOVERIES
+                      ========================================= */}
+                      <DropdownLink
+                        to="/my-recoveries"
+                        icon={
+                          <SearchCheck size={18} />
+                        }
+                        text="My Recoveries"
+                        close={() =>
+                          setProfileOpen(false)
+                        }
+                      />
+
+                      {/* ADMIN */}
+                      {displayRole ===
                         "admin" && (
-                        <DropdownLink
-                          to="/admin"
-                          icon={
-                            <User
-                              size={18}
-                            />
-                          }
-                          text="Admin Dashboard"
-                          close={() =>
-                            setProfileOpen(
-                              false
-                            )
-                          }
-                        />
+                        <>
+                          <div className="my-2 border-t border-slate-100" />
+
+                          <DropdownLink
+                            to="/admin"
+                            icon={
+                              <User size={18} />
+                            }
+                            text="Admin Dashboard"
+                            close={() =>
+                              setProfileOpen(false)
+                            }
+                          />
+                        </>
                       )}
                     </div>
 
-                    {/* Logout */}
+                    {/* LOGOUT */}
                     <div className="border-t border-slate-100 p-2">
                       <button
                         type="button"
                         onClick={handleLogout}
                         className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-500 transition hover:bg-red-50"
                       >
-                        <LogOut
-                          size={18}
-                        />
+                        <LogOut size={18} />
+
                         Logout
                       </button>
                     </div>
@@ -279,14 +316,22 @@ function Navbar() {
             )}
           </div>
 
-          {/* ================= MOBILE BUTTON ================= */}
+          {/* =================================================
+              MOBILE BUTTON
+          ================================================= */}
           <button
             type="button"
             onClick={() =>
-              setIsOpen(!isOpen)
+              setIsOpen(
+                (prev) => !prev
+              )
             }
             className="rounded-lg p-2 text-slate-700 transition hover:bg-slate-100 md:hidden"
-            aria-label="Open menu"
+            aria-label={
+              isOpen
+                ? "Close menu"
+                : "Open menu"
+            }
           >
             {isOpen ? (
               <X size={26} />
@@ -296,10 +341,14 @@ function Navbar() {
           </button>
         </div>
 
-        {/* ================= MOBILE MENU ================= */}
+        {/* =================================================
+            MOBILE MENU
+        ================================================= */}
         {isOpen && (
           <div className="border-t border-slate-200 pb-5 pt-4 md:hidden">
             <div className="flex flex-col gap-1">
+
+              {/* MAIN LINKS */}
               <MobileLink
                 to="/"
                 text="Home"
@@ -334,7 +383,9 @@ function Navbar() {
 
               <div className="my-3 border-t border-slate-200" />
 
-              {/* Not Logged In Mobile */}
+              {/* =================================================
+                  NOT LOGGED IN
+              ================================================= */}
               {!currentUser ? (
                 <>
                   <Link
@@ -359,20 +410,18 @@ function Navbar() {
                 </>
               ) : (
                 <>
-                  {/* Mobile Profile */}
+                  {/* =================================================
+                      MOBILE PROFILE INFO
+                  ================================================= */}
                   <div className="mb-3 flex items-center gap-3 rounded-xl bg-slate-50 p-4">
-                    {userProfile?.photoURL ? (
+                    {displayPhoto ? (
                       <img
-                        src={
-                          userProfile.photoURL
-                        }
-                        alt={
-                          displayName
-                        }
+                        src={displayPhoto}
+                        alt={displayName}
                         className="h-11 w-11 rounded-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-600">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-600">
                         {displayName
                           .charAt(0)
                           .toUpperCase()}
@@ -387,9 +436,14 @@ function Navbar() {
                       <p className="truncate text-xs text-slate-400">
                         {displayEmail}
                       </p>
+
+                      <p className="mt-1 text-xs capitalize text-blue-500">
+                        {displayRole}
+                      </p>
                     </div>
                   </div>
 
+                  {/* PROFILE */}
                   <MobileLink
                     to="/profile"
                     text="My Profile"
@@ -398,6 +452,7 @@ function Navbar() {
                     }
                   />
 
+                  {/* POSTS */}
                   <MobileLink
                     to="/my-posts"
                     text="My Posts"
@@ -406,6 +461,7 @@ function Navbar() {
                     }
                   />
 
+                  {/* CLAIMS */}
                   <MobileLink
                     to="/my-claims"
                     text="My Claims"
@@ -414,17 +470,34 @@ function Navbar() {
                     }
                   />
 
-                  {userProfile?.role ===
+                  {/* =========================================
+                      MY RECOVERIES
+                  ========================================= */}
+                  <MobileLink
+                    to="/my-recoveries"
+                    text="My Recoveries"
+                    close={
+                      closeMobileMenu
+                    }
+                  />
+
+                  {/* ADMIN */}
+                  {displayRole ===
                     "admin" && (
-                    <MobileLink
-                      to="/admin"
-                      text="Admin Dashboard"
-                      close={
-                        closeMobileMenu
-                      }
-                    />
+                    <>
+                      <div className="my-2 border-t border-slate-200" />
+
+                      <MobileLink
+                        to="/admin"
+                        text="Admin Dashboard"
+                        close={
+                          closeMobileMenu
+                        }
+                      />
+                    </>
                   )}
 
+                  {/* LOGOUT */}
                   <button
                     type="button"
                     onClick={
@@ -432,9 +505,8 @@ function Navbar() {
                     }
                     className="mt-2 flex items-center gap-2 rounded-xl px-4 py-3 font-semibold text-red-500 transition hover:bg-red-50"
                   >
-                    <LogOut
-                      size={18}
-                    />
+                    <LogOut size={18} />
+
                     Logout
                   </button>
                 </>
@@ -447,7 +519,9 @@ function Navbar() {
   );
 }
 
-/* ================= DROPDOWN LINK ================= */
+/* =====================================================
+   DROPDOWN LINK
+===================================================== */
 
 function DropdownLink({
   to,
@@ -461,14 +535,20 @@ function DropdownLink({
       onClick={close}
       className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-blue-600"
     >
-      {icon}
+      <span className="shrink-0">
+        {icon}
+      </span>
 
-      {text}
+      <span className="truncate">
+        {text}
+      </span>
     </Link>
   );
 }
 
-/* ================= MOBILE LINK ================= */
+/* =====================================================
+   MOBILE LINK
+===================================================== */
 
 function MobileLink({
   to,

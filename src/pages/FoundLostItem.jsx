@@ -1,3 +1,5 @@
+// src/pages/FoundLostItem.jsx
+
 import { useEffect, useState } from "react";
 
 import {
@@ -29,6 +31,9 @@ import {
 import { db } from "../firebase/firebase";
 import { useAuth } from "../context/AuthContext";
 
+import SuccessModal from "../components/SuccessModal";
+import ErrorModal from "../components/ErrorModal";
+
 function FoundLostItem() {
   const { id } = useParams();
 
@@ -57,6 +62,32 @@ function FoundLostItem() {
   const [error, setError] =
     useState("");
 
+  // =========================================
+  // SUCCESS MODAL
+  // =========================================
+  const [
+    successOpen,
+    setSuccessOpen,
+  ] = useState(false);
+
+  // =========================================
+  // ERROR MODAL
+  // =========================================
+  const [
+    errorModalOpen,
+    setErrorModalOpen,
+  ] = useState(false);
+
+  const [
+    errorModalMessage,
+    setErrorModalMessage,
+  ] = useState("");
+
+  const showErrorModal = (message) => {
+    setErrorModalMessage(message);
+    setErrorModalOpen(true);
+  };
+
   // =====================================================
   // LOAD LOST ITEM
   // =====================================================
@@ -71,9 +102,6 @@ function FoundLostItem() {
         setLoadingItem(true);
         setError("");
 
-        // ---------------------------------------------
-        // GET ITEM
-        // ---------------------------------------------
         const itemRef = doc(
           db,
           "items",
@@ -83,14 +111,10 @@ function FoundLostItem() {
         const itemSnapshot =
           await getDoc(itemRef);
 
-        // ---------------------------------------------
-        // ITEM DOES NOT EXIST
-        // ---------------------------------------------
         if (!itemSnapshot.exists()) {
           setError(
             "Item not found."
           );
-
           return;
         }
 
@@ -99,22 +123,17 @@ function FoundLostItem() {
           ...itemSnapshot.data(),
         };
 
-        // ---------------------------------------------
         // ONLY LOST ITEMS
-        // ---------------------------------------------
         if (
           itemData.type !== "lost"
         ) {
           setError(
             "Only lost items can be reported as found."
           );
-
           return;
         }
 
-        // ---------------------------------------------
-        // RETURNED ITEM
-        // ---------------------------------------------
+        // RETURNED
         if (
           itemData.status ===
           "returned"
@@ -122,13 +141,10 @@ function FoundLostItem() {
           setError(
             "This item has already been returned to its owner."
           );
-
           return;
         }
 
-        // ---------------------------------------------
-        // CLAIMED ITEM
-        // ---------------------------------------------
+        // CLAIMED / APPROVED RECOVERY
         if (
           itemData.status ===
           "claimed"
@@ -136,13 +152,10 @@ function FoundLostItem() {
           setError(
             "A recovery request for this item has already been approved."
           );
-
           return;
         }
 
-        // ---------------------------------------------
-        // OWNER CANNOT REPORT OWN LOST ITEM AS FOUND
-        // ---------------------------------------------
+        // OWNER CANNOT REPORT OWN ITEM
         if (
           itemData.userId ===
           currentUser.uid
@@ -150,25 +163,20 @@ function FoundLostItem() {
           setError(
             "You cannot report your own lost item as found."
           );
-
           return;
         }
 
-        // ---------------------------------------------
         // CHECK EXISTING RECOVERY
-        // ---------------------------------------------
         const existingQuery = query(
           collection(
             db,
             "recoveries"
           ),
-
           where(
             "itemId",
             "==",
             itemData.id
           ),
-
           where(
             "finderId",
             "==",
@@ -187,13 +195,9 @@ function FoundLostItem() {
           setError(
             "You have already submitted a recovery report for this item."
           );
-
           return;
         }
 
-        // ---------------------------------------------
-        // SAVE ITEM TO STATE
-        // ---------------------------------------------
         setItem(itemData);
       } catch (err) {
         console.error(
@@ -217,7 +221,7 @@ function FoundLostItem() {
   ]);
 
   // =====================================================
-  // SUBMIT RECOVERY REPORT
+  // SUBMIT RECOVERY
   // =====================================================
   const handleSubmit =
     async (e) => {
@@ -232,34 +236,26 @@ function FoundLostItem() {
 
       setError("");
 
-      // ---------------------------------------------
-      // VALIDATE MESSAGE
-      // ---------------------------------------------
       if (!message.trim()) {
-        setError(
+        showErrorModal(
           "Please explain where and how you found this item."
         );
-
         return;
       }
 
-      // ---------------------------------------------
-      // VALIDATE DETAILS
-      // ---------------------------------------------
       if (!details.trim()) {
-        setError(
+        showErrorModal(
           "Please provide some identifying details about the item."
         );
-
         return;
       }
 
       try {
         setSubmitting(true);
 
-        // =================================================
-        // CHECK ITEM AGAIN
-        // =================================================
+        // =========================================
+        // GET LATEST ITEM
+        // =========================================
         const latestItemSnapshot =
           await getDoc(
             doc(
@@ -272,60 +268,53 @@ function FoundLostItem() {
         if (
           !latestItemSnapshot.exists()
         ) {
-          setError(
+          showErrorModal(
             "This item no longer exists."
           );
-
           return;
         }
 
         const latestItem = {
           id:
             latestItemSnapshot.id,
-
           ...latestItemSnapshot.data(),
         };
 
-        // ---------------------------------------------
-        // CHECK STATUS AGAIN
-        // ---------------------------------------------
+        // RETURNED
         if (
           latestItem.status ===
           "returned"
         ) {
-          setError(
+          showErrorModal(
             "This item has already been returned."
           );
-
           return;
         }
 
+        // CLAIMED
         if (
           latestItem.status ===
           "claimed"
         ) {
-          setError(
+          showErrorModal(
             "A recovery request for this item has already been approved."
           );
-
           return;
         }
 
-        // =================================================
+        // =========================================
         // CHECK DUPLICATE AGAIN
-        // =================================================
+        // =========================================
         const existingQuery = query(
           collection(
             db,
             "recoveries"
           ),
-
           where(
             "itemId",
             "==",
             item.id
           ),
-
           where(
             "finderId",
             "==",
@@ -341,25 +330,22 @@ function FoundLostItem() {
         if (
           !existingSnapshot.empty
         ) {
-          setError(
+          showErrorModal(
             "You have already submitted a recovery report for this item."
           );
-
           return;
         }
 
-        // =================================================
+        // =========================================
         // CREATE RECOVERY
-        // =================================================
+        // =========================================
         await addDoc(
           collection(
             db,
             "recoveries"
           ),
           {
-            // -----------------------------------------
-            // ITEM INFORMATION
-            // -----------------------------------------
+            // ITEM
             itemId:
               item.id,
 
@@ -383,9 +369,7 @@ function FoundLostItem() {
               item.date ||
               "",
 
-            // -----------------------------------------
-            // ITEM OWNER
-            // -----------------------------------------
+            // OWNER
             itemOwnerId:
               item.userId ||
               "",
@@ -398,9 +382,7 @@ function FoundLostItem() {
               item.userEmail ||
               "",
 
-            // -----------------------------------------
             // FINDER
-            // -----------------------------------------
             finderId:
               currentUser.uid,
 
@@ -414,9 +396,7 @@ function FoundLostItem() {
               currentUser.email ||
               "",
 
-            // -----------------------------------------
-            // RECOVERY INFORMATION
-            // -----------------------------------------
+            // RECOVERY
             message:
               message.trim(),
 
@@ -434,22 +414,17 @@ function FoundLostItem() {
           }
         );
 
-        alert(
-          "Recovery report submitted successfully."
-        );
-
-        // IMPORTANT
-        // We use /item/:id everywhere
-        navigate(
-          `/item/${item.id}`
-        );
+        // =========================================
+        // SUCCESS POPUP
+        // =========================================
+        setSuccessOpen(true);
       } catch (err) {
         console.error(
           "Submit recovery error:",
           err
         );
 
-        setError(
+        showErrorModal(
           err?.message ||
             "Failed to submit recovery report."
         );
@@ -474,7 +449,7 @@ function FoundLostItem() {
   }
 
   // =====================================================
-  // ERROR / CANNOT REPORT
+  // CANNOT REPORT
   // =====================================================
   if (
     error &&
@@ -497,7 +472,7 @@ function FoundLostItem() {
 
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <Link
-            to={`/item/${id}`}
+            to={`/items/${id}`}
             className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700"
           >
             Back to Item
@@ -518,229 +493,262 @@ function FoundLostItem() {
   // UI
   // =====================================================
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* =================================================
-          HEADER
-      ================================================= */}
-      <section className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-5xl px-5 py-12">
-          <Link
-            to={`/item/${id}`}
-            className="inline-flex items-center gap-2 font-semibold text-slate-500 transition hover:text-blue-600"
-          >
-            <ArrowLeft
-              size={18}
-            />
-
-            Back to Item
-          </Link>
-
-          <p className="mt-7 font-semibold text-green-600">
-            Recovery Report
-          </p>
-
-          <h1 className="mt-2 text-4xl font-bold text-slate-900">
-            I Found This Item
-          </h1>
-
-          <p className="mt-3 max-w-2xl leading-7 text-slate-500">
-            Tell the owner and CampusFind where you found the item and provide details that can help verify it.
-          </p>
-        </div>
-      </section>
-
-      {/* =================================================
-          CONTENT
-      ================================================= */}
-      <section className="mx-auto max-w-5xl px-5 py-12">
-        <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-          {/* =================================================
-              ITEM CARD
-          ================================================= */}
-          <div className="h-fit overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-            {/* IMAGE */}
-            {item?.imageUrl ? (
-              <img
-                src={
-                  item.imageUrl
-                }
-                alt={
-                  item.title ||
-                  "Lost Item"
-                }
-                className="h-64 w-full object-cover"
+    <>
+      <div className="min-h-screen bg-slate-50">
+        {/* HEADER */}
+        <section className="border-b border-slate-200 bg-white">
+          <div className="mx-auto max-w-5xl px-5 py-12">
+            <Link
+              to={`/items/${id}`}
+              className="inline-flex items-center gap-2 font-semibold text-slate-500 transition hover:text-blue-600"
+            >
+              <ArrowLeft
+                size={18}
               />
-            ) : (
-              <div className="flex h-64 items-center justify-center bg-slate-100 text-slate-400">
-                No Image
-              </div>
-            )}
 
-            {/* ITEM INFO */}
-            <div className="p-6">
-              <span className="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-600">
-                LOST ITEM
-              </span>
+              Back to Item
+            </Link>
 
-              <h2 className="mt-4 text-2xl font-bold text-slate-900">
-                {item?.title}
-              </h2>
+            <p className="mt-7 font-semibold text-green-600">
+              Recovery Report
+            </p>
 
-              <p className="mt-2 text-sm font-semibold text-blue-600">
-                {item?.category ||
-                  "Other"}
-              </p>
+            <h1 className="mt-2 text-3xl font-bold text-slate-900 sm:text-4xl">
+              I Found This Item
+            </h1>
 
-              <div className="mt-5 space-y-3">
-                <div className="flex items-start gap-3 text-sm text-slate-500">
-                  <MapPin
-                    size={18}
-                    className="mt-0.5 shrink-0"
-                  />
+            <p className="mt-3 max-w-2xl leading-7 text-slate-500">
+              Tell the owner and CampusFind
+              where you found the item and
+              provide details that can help
+              verify it.
+            </p>
+          </div>
+        </section>
 
-                  <span>
-                    {item?.location ||
-                      "No location"}
-                  </span>
+        {/* CONTENT */}
+        <section className="mx-auto max-w-5xl px-4 py-8 sm:px-5 sm:py-12">
+          <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
+
+            {/* ITEM CARD */}
+            <div className="h-fit overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+              {item?.imageUrl ? (
+                <img
+                  src={
+                    item.imageUrl
+                  }
+                  alt={
+                    item.title ||
+                    "Lost Item"
+                  }
+                  className="h-64 w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-64 items-center justify-center bg-slate-100 text-slate-400">
+                  No Image
                 </div>
+              )}
 
-                <div className="flex items-start gap-3 text-sm text-slate-500">
-                  <CalendarDays
-                    size={18}
-                    className="mt-0.5 shrink-0"
-                  />
+              <div className="p-6">
+                <span className="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-600">
+                  LOST ITEM
+                </span>
 
-                  <span>
-                    {item?.date ||
-                      "No date"}
-                  </span>
+                <h2 className="mt-4 text-2xl font-bold text-slate-900">
+                  {item?.title}
+                </h2>
+
+                <p className="mt-2 text-sm font-semibold text-blue-600">
+                  {item?.category ||
+                    "Other"}
+                </p>
+
+                <div className="mt-5 space-y-3">
+                  <div className="flex items-start gap-3 text-sm text-slate-500">
+                    <MapPin
+                      size={18}
+                      className="mt-0.5 shrink-0"
+                    />
+
+                    <span>
+                      {item?.location ||
+                        "No location"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-start gap-3 text-sm text-slate-500">
+                    <CalendarDays
+                      size={18}
+                      className="mt-0.5 shrink-0"
+                    />
+
+                    <span>
+                      {item?.date ||
+                        "No date"}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* =================================================
-              FORM
-          ================================================= */}
-          <form
-            onSubmit={
-              handleSubmit
-            }
-            className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
-          >
-            {/* INFORMATION */}
-            <div className="flex items-start gap-3 rounded-2xl border border-green-100 bg-green-50 p-5">
-              <ShieldCheck
-                size={23}
-                className="mt-0.5 shrink-0 text-green-600"
-              />
+            {/* FORM */}
+            <form
+              onSubmit={
+                handleSubmit
+              }
+              className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+            >
+              {/* NOTICE */}
+              <div className="flex items-start gap-3 rounded-2xl border border-green-100 bg-green-50 p-5">
+                <ShieldCheck
+                  size={23}
+                  className="mt-0.5 shrink-0 text-green-600"
+                />
 
-              <div>
-                <h3 className="font-bold text-green-900">
-                  Help Return This Item
-                </h3>
+                <div>
+                  <h3 className="font-bold text-green-900">
+                    Help Return This Item
+                  </h3>
 
-                <p className="mt-1 text-sm leading-6 text-green-700">
-                  Provide accurate information about where you found the item. The report will be reviewed before the item is marked as recovered.
+                  <p className="mt-1 text-sm leading-6 text-green-700">
+                    Provide accurate information
+                    about where you found the item.
+                    The report will be reviewed
+                    before the item is marked as
+                    recovered.
+                  </p>
+                </div>
+              </div>
+
+              {/* MESSAGE */}
+              <div className="mt-7">
+                <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                  <SearchCheck
+                    size={18}
+                    className="text-slate-400"
+                  />
+
+                  Where and how did you find it?
+                </label>
+
+                <textarea
+                  rows="5"
+                  value={
+                    message
+                  }
+                  onChange={(e) =>
+                    setMessage(
+                      e.target.value
+                    )
+                  }
+                  placeholder="Example: I found this item on a table near the library entrance this afternoon..."
+                  className="mt-2 w-full resize-none rounded-xl border border-slate-300 px-4 py-3.5 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
+              </div>
+
+              {/* DETAILS */}
+              <div className="mt-6">
+                <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                  <FileText
+                    size={18}
+                    className="text-slate-400"
+                  />
+
+                  Identifying Details
+                </label>
+
+                <textarea
+                  rows="5"
+                  value={
+                    details
+                  }
+                  onChange={(e) =>
+                    setDetails(
+                      e.target.value
+                    )
+                  }
+                  placeholder="Example: The bag is black, has a small white logo, and contains two notebooks..."
+                  className="mt-2 w-full resize-none rounded-xl border border-slate-300 px-4 py-3.5 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
+
+                <p className="mt-2 text-xs leading-5 text-slate-400">
+                  Do not include passwords,
+                  PIN codes, or sensitive
+                  personal information.
                 </p>
               </div>
-            </div>
 
-            {/* =================================================
-                WHERE / HOW FOUND
-            ================================================= */}
-            <div className="mt-7">
-              <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+              {/* INLINE ERROR */}
+              {error && (
+                <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+                  {error}
+                </div>
+              )}
+
+              {/* SUBMIT */}
+              <button
+                type="submit"
+                disabled={
+                  submitting
+                }
+                className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3.5 font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
                 <SearchCheck
-                  size={18}
-                  className="text-slate-400"
+                  size={19}
                 />
 
-                Where and how did you find it?
-              </label>
+                {submitting
+                  ? "Submitting Report..."
+                  : "Submit Recovery Report"}
+              </button>
 
-              <textarea
-                rows="5"
-                value={message}
-                onChange={(e) =>
-                  setMessage(
-                    e.target.value
-                  )
-                }
-                placeholder="Example: I found this item on a table near the library entrance this afternoon..."
-                className="mt-2 w-full resize-none rounded-xl border border-slate-300 px-4 py-3.5 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              />
-            </div>
+              {/* CANCEL */}
+              <Link
+                to={`/items/${id}`}
+                className="mt-3 block w-full rounded-xl border border-slate-300 px-5 py-3.5 text-center font-semibold text-slate-600 transition hover:bg-slate-50"
+              >
+                Cancel
+              </Link>
+            </form>
+          </div>
+        </section>
+      </div>
 
-            {/* =================================================
-                DETAILS
-            ================================================= */}
-            <div className="mt-6">
-              <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                <FileText
-                  size={18}
-                  className="text-slate-400"
-                />
+      {/* =====================================================
+          SUCCESS MODAL
+      ===================================================== */}
+      <SuccessModal
+        open={successOpen}
+        title="Recovery Report Submitted!"
+        message="Your recovery report has been submitted successfully and is now waiting for admin review."
+        buttonText="View My Recoveries"
+        onContinue={() => {
+          setSuccessOpen(false);
 
-                Identifying Details
-              </label>
+          navigate(
+            "/my-recoveries"
+          );
+        }}
+      />
 
-              <textarea
-                rows="5"
-                value={details}
-                onChange={(e) =>
-                  setDetails(
-                    e.target.value
-                  )
-                }
-                placeholder="Example: The bag is black, has a small white logo, and contains two notebooks..."
-                className="mt-2 w-full resize-none rounded-xl border border-slate-300 px-4 py-3.5 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              />
-
-              <p className="mt-2 text-xs leading-5 text-slate-400">
-                Do not include passwords, PIN codes, or sensitive personal information.
-              </p>
-            </div>
-
-            {/* =================================================
-                ERROR
-            ================================================= */}
-            {error && (
-              <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
-                {error}
-              </div>
-            )}
-
-            {/* =================================================
-                SUBMIT
-            ================================================= */}
-            <button
-              type="submit"
-              disabled={
-                submitting
-              }
-              className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3.5 font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <SearchCheck
-                size={19}
-              />
-
-              {submitting
-                ? "Submitting Report..."
-                : "Submit Recovery Report"}
-            </button>
-
-            {/* CANCEL */}
-            <Link
-              to={`/item/${id}`}
-              className="mt-3 block w-full rounded-xl border border-slate-300 px-5 py-3.5 text-center font-semibold text-slate-600 transition hover:bg-slate-50"
-            >
-              Cancel
-            </Link>
-          </form>
-        </div>
-      </section>
-    </div>
+      {/* =====================================================
+          ERROR MODAL
+      ===================================================== */}
+      <ErrorModal
+        open={
+          errorModalOpen
+        }
+        title="Unable to Submit"
+        message={
+          errorModalMessage
+        }
+        onClose={() =>
+          setErrorModalOpen(
+            false
+          )
+        }
+      />
+    </>
   );
 }
 
