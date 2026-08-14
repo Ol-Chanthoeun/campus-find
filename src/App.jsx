@@ -1,5 +1,3 @@
-// src/App.jsx
-
 import {
   BrowserRouter,
   Route,
@@ -39,126 +37,90 @@ import ManageRecoveries from "./admin/ManageRecoveries";
 
 function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename="/campus-find">
       <Routes>
         {/* =================================================
             PUBLIC WEBSITE
         ================================================= */}
-        <Route
-          element={
-            <PublicLayout />
-          }
-        >
+        <Route element={<PublicLayout />}>
           <Route
             path="/"
-            element={
-              <Home />
-            }
+            element={<Home />}
           />
 
           <Route
             path="/lost"
-            element={
-              <LostItems />
-            }
+            element={<LostItems />}
           />
 
           <Route
             path="/found"
-            element={
-              <FoundItems />
-            }
+            element={<FoundItems />}
           />
 
           {/* STANDARD ITEM DETAILS ROUTE */}
           <Route
             path="/items/:id"
-            element={
-              <ItemDetails />
-            }
+            element={<ItemDetails />}
           />
 
           {/* LOGIN */}
           <Route
             path="/login"
-            element={
-              <Login />
-            }
+            element={<Login />}
           />
 
           {/* REGISTER */}
           <Route
             path="/register"
-            element={
-              <Register />
-            }
+            element={<Register />}
           />
 
           {/* FORGOT PASSWORD */}
           <Route
             path="/forgot-password"
-            element={
-              <ForgotPassword />
-            }
+            element={<ForgotPassword />}
           />
 
           {/* =================================================
               USER ONLY
           ================================================= */}
-          <Route
-            element={
-              <ProtectedRoute />
-            }
-          >
+          <Route element={<ProtectedRoute />}>
             <Route
               path="/report"
-              element={
-                <ReportItem />
-              }
+              element={<ReportItem />}
             />
 
             <Route
               path="/profile"
-              element={
-                <Profile />
-              }
+              element={<Profile />}
             />
 
             <Route
               path="/my-posts"
-              element={
-                <MyPosts />
-              }
+              element={<MyPosts />}
             />
 
             <Route
               path="/my-claims"
-              element={
-                <MyClaims />
-              }
+              element={<MyClaims />}
             />
 
             <Route
               path="/edit-item/:id"
-              element={
-                <EditItem />
-              }
+              element={<EditItem />}
             />
 
             {/* CLAIM FOUND ITEM */}
             <Route
               path="/claim/:id"
-              element={
-                <ClaimItem />
-              }
+              element={<ClaimItem />}
             />
 
             {/* FOUND A LOST ITEM */}
             <Route
               path="/found-lost-item/:id"
-              element={
-                <FoundLostItem />
-              }
+              element={<FoundLostItem />}
             />
           </Route>
         </Route>
@@ -166,50 +128,34 @@ function App() {
         {/* =================================================
             ADMIN ONLY
         ================================================= */}
-        <Route
-          element={
-            <AdminRoute />
-          }
-        >
+        <Route element={<AdminRoute />}>
           <Route
             path="/admin"
-            element={
-              <AdminLayout />
-            }
+            element={<AdminLayout />}
           >
             <Route
               index
-              element={
-                <AdminDashboard />
-              }
+              element={<AdminDashboard />}
             />
 
             <Route
               path="users"
-              element={
-                <ManageUsers />
-              }
+              element={<ManageUsers />}
             />
 
             <Route
               path="items"
-              element={
-                <ManageItems />
-              }
+              element={<ManageItems />}
             />
 
             <Route
               path="claims"
-              element={
-                <ManageClaims />
-              }
+              element={<ManageClaims />}
             />
 
             <Route
               path="recoveries"
-              element={
-                <ManageRecoveries />
-              }
+              element={<ManageRecoveries />}
             />
           </Route>
         </Route>
