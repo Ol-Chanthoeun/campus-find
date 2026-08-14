@@ -1,5 +1,3 @@
-// src/pages/MyClaims.jsx
-
 import {
   useEffect,
   useMemo,
